@@ -7,13 +7,13 @@ function matchFor(t) {
   if (t && t.startsWith('c:')) { const c = t.slice(2).toUpperCase(); return g => has(g, 'f:' + c); }
   return () => true;
 }
-async function sendTo(db, fm, rows, title, body) {
+async function sendTo(db, fm, rows, title, body, tag) {
   let sent = 0, bad = 0;
   for (let i = 0; i < rows.length; i += 500) {
     const part = rows.slice(i, i + 500);
     const res = await fm.sendEachForMulticast({
       tokens: part.map(x => x.id),
-      data: { title, body, url: '/' },
+      data: tag ? { title, body, url: '/', tag } : { title, body, url: '/' },
       webpush: { headers: { Urgency: 'high', TTL: '86400' } }
     });
     sent += res.successCount;

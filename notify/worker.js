@@ -1,6 +1,7 @@
 // يعمل على GitHub Actions كل 5 دقائق: يقرأ طلبات الإشعار من الموقع (nreq) ويرسلها.
 const admin = require('firebase-admin');
 const { sendTo, targets } = require('./lib');
+const processChat = require('./chat');
 
 let sa = null;
 try { sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || 'null'); } catch (e) {}
@@ -8,7 +9,7 @@ if (!sa) { console.log('Secret FIREBASE_SERVICE_ACCOUNT is missing or not valid 
 admin.initializeApp({ credential: admin.credential.cert(sa) });
 const db = admin.firestore(), fm = admin.messaging();
 
-(async () => {
+async function processRequests() {
   const snap = await db.collection('nreq').where('st', '==', 0).get();
   const docs = snap.docs.sort((a, b) => (a.data().ts || 0) - (b.data().ts || 0));
   console.log('pending:', docs.length);
@@ -36,5 +37,10 @@ const db = admin.firestore(), fm = admin.messaging();
   // تنظيف الطلبات الأقدم من 7 أيام
   const old = await db.collection('nreq').where('ts', '<', Date.now() - 7 * 24 * 3600e3).get();
   await Promise.all(old.docs.map(x => x.ref.delete()));
+}
+
+(async () => {
+  try { await processRequests(); } catch (e) { console.log('requests error:', e.message); }
+  try { await processChat(db, fm); } catch (e) { console.log('chat error:', e.message); }
   process.exit(0);
 })().catch(e => { console.log('fatal:', e.message); process.exit(1); });
